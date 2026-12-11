@@ -1,6 +1,7 @@
 import type { Credentials } from './store'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { OAuthError } from './errors'
 import { credentialPath, normalizeEndpoint, readCredentials, saveCredentials } from './store'
 
 // Keep the credential format and refresh locking in sync with the inalia CLI.
@@ -17,7 +18,7 @@ type TokenData = Pick<Credentials, 'access_token' | 'refresh_token' | 'expires_a
 export function trustedUrl(value: string, endpoint: string): string {
   const url = new URL(value)
   if (url.origin !== normalizeEndpoint(endpoint) || url.username || url.password || url.hash)
-    throw new Error('OAuth endpoint must belong to the configured Inalia origin.')
+    throw new OAuthError('OAuth endpoint must belong to the configured Inalia origin.', 'configuration')
   return url.href
 }
 
@@ -29,7 +30,7 @@ async function jsonRequest<T>(url: string, options: RequestInit = {}): Promise<T
     signal: AbortSignal.timeout(15000),
   })
   if (!response.ok)
-    throw new Error(`Inalia authentication failed (HTTP ${response.status}). Sign in again if access was revoked.`)
+    throw new OAuthError(`Inalia authentication failed (HTTP ${response.status}). Sign in again if access was revoked.`, response.status >= 500 ? 'connection' : 'authentication')
   return response.json() as Promise<T>
 }
 
@@ -40,7 +41,7 @@ function tokenData(data: TokenResponse, requiredScopes: string[]): TokenData {
     || typeof data.token_type !== 'string' || data.token_type.toLowerCase() !== 'bearer'
     || typeof data.expires_in !== 'number' || !Number.isFinite(data.expires_in) || data.expires_in <= 0
     || !requiredScopes.every(scope => scopes.includes(scope))) {
-    throw new Error('Inalia did not grant the requested Slidev permissions.')
+    throw new OAuthError('Inalia did not grant the requested Slidev permissions.', 'authentication')
   }
   return {
     access_token: data.access_token,
@@ -74,7 +75,7 @@ async function withCredentialLock<T>(endpoint: string, action: () => Promise<T>)
       await rm(lock, { recursive: true, force: true })
     }
   }
-  throw new Error('Inalia credentials are busy. Try again shortly.')
+  throw new OAuthError('Inalia credentials are busy. Try again shortly.', 'filesystem')
 }
 
 export async function accessToken(endpoint: string): Promise<string> {

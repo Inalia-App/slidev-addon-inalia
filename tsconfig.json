@@ -1,8 +1,5 @@
 {
   "extends": "@vue/tsconfig/tsconfig.dom.json",
-  "compilerOptions": {
-    "baseUrl": "."
-  },
   "include": [
     "window.d.ts",
     "vite-env.d.ts",
@@ -12,6 +9,9 @@
     "custom-nav-controls.vue",
     "global-bottom.vue",
     "setup/*.ts",
+    "plugins/**/*.ts",
+    "vite.config.ts",
+    "tsdown.config.ts",
     "types/*.ts",
     "utils/*.ts",
     "composables/*.ts",

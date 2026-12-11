@@ -11,13 +11,17 @@ export const api = ofetch.create({
   },
 })
 
-export async function fetchUsername(): Promise<string> {
-  const response = await api<{ data?: { username?: string | null } }>('/api/me')
+export async function fetchAccount(): Promise<{ id: number, username: string }> {
+  const response = await api<{ data?: { id?: number, username?: string | null } }>('/api/me')
   const username = response.data?.username
   if (typeof username !== 'string' || !username.trim())
     throw new Error('Inalia account discovery failed: username is missing.')
 
-  return username
+  const id = response.data?.id
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+    throw new Error('Inalia account discovery failed: account ID is missing.')
+
+  return { id, username }
 }
 
 function talkPath(username: string): string {

@@ -70,8 +70,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run build
-        run: pnpm run prepack
+      - name: Build and verify packed addon
+        env:
+          INALIA_POSTHOG_API_KEY: phc_package_smoke
+          INALIA_POSTHOG_HOST: https://eu.i.posthog.com
+          INALIA_SENTRY_DSN: https://public@sentry.example.com/1
+        run: |
+          pnpm build:package
+          pnpm typecheck:telemetry
+          pnpm test:package
 
   continuous-release:
     name: Continuous Release

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "vite-env.d.ts",
+    "plugins/**/*.ts",
+    "utils/telemetry*.ts",
+    "tests/plugins/telemetry*.spec.ts",
+    "tests/utils/telemetry.spec.ts",
+    "tsdown.config.ts",
+    "vite.config.ts"
+  ]
+}

@@ -41,12 +41,12 @@ describe('account discovery', () => {
   it('uses the explicitly supplied token owner for all routes', async () => {
     request.mockImplementation(async (path: string) => {
       if (path === '/api/me')
-        return { data: { username: 'current-owner' } }
+        return { data: { id: 42, username: 'current-owner' } }
       return { data: { number: 7 } }
     })
-    const { fetchUsername, fetchTalk, fetchQuestion, runTalk } = await import('../../utils/api')
+    const { fetchAccount, fetchTalk, fetchQuestion, runTalk } = await import('../../utils/api')
 
-    const username = await fetchUsername()
+    const { username } = await fetchAccount()
     expect(username).toBe('current-owner')
     await Promise.all([fetchTalk(username), fetchQuestion(username, 2), runTalk(username)])
 
@@ -64,37 +64,43 @@ describe('account discovery', () => {
     { data: { username: '   ' } },
   ])('rejects account discovery without a valid username: %j', async (response) => {
     request.mockResolvedValueOnce(response)
-    const { fetchUsername } = await import('../../utils/api')
+    const { fetchAccount } = await import('../../utils/api')
 
-    await expect(fetchUsername()).rejects.toThrow('Inalia account discovery failed: username is missing.')
+    await expect(fetchAccount()).rejects.toThrow('Inalia account discovery failed: username is missing.')
     expect(request).toHaveBeenCalledExactlyOnceWith('/api/me')
   })
 
   it('discovers the OAuth owner through the local proxy without a configured username', async () => {
     vi.stubGlobal('__INALIA_OAUTH_MODE__', true)
     vi.stubEnv('VITE_INALIA_USERNAME', undefined)
-    request.mockResolvedValueOnce({ data: { username: 'oauth-owner' } })
-    const { fetchUsername } = await import('../../utils/api')
+    request.mockResolvedValueOnce({ data: { id: 42, username: 'oauth-owner' } })
+    const { fetchAccount } = await import('../../utils/api')
 
-    expect(await fetchUsername()).toBe('oauth-owner')
+    expect(await fetchAccount()).toEqual({ id: 42, username: 'oauth-owner' })
     expect(request).toHaveBeenCalledExactlyOnceWith('/api/me')
   })
 
   it('ignores stale username configuration in OAuth mode', async () => {
     vi.stubGlobal('__INALIA_OAUTH_MODE__', true)
-    request.mockResolvedValueOnce({ data: { username: 'actual-owner' } })
-    const { fetchUsername } = await import('../../utils/api')
+    request.mockResolvedValueOnce({ data: { id: 42, username: 'actual-owner' } })
+    const { fetchAccount } = await import('../../utils/api')
 
-    expect(await fetchUsername()).toBe('actual-owner')
+    expect(await fetchAccount()).toEqual({ id: 42, username: 'actual-owner' })
     expect(request).toHaveBeenCalledExactlyOnceWith('/api/me')
+  })
+
+  it.each([undefined, null, 0, -1, 1.5, '42', Number.MAX_SAFE_INTEGER + 1])('requires the numeric account ID provided by the API (%s)', async (id) => {
+    request.mockResolvedValueOnce({ data: { id, username: 'owner' } })
+    const { fetchAccount } = await import('../../utils/api')
+    await expect(fetchAccount()).rejects.toThrow('Inalia account discovery failed: account ID is missing.')
   })
 
   it('propagates account discovery errors', async () => {
     const error = new Error('Unauthorized')
     request.mockRejectedValueOnce(error)
-    const { fetchUsername } = await import('../../utils/api')
+    const { fetchAccount } = await import('../../utils/api')
 
-    await expect(fetchUsername()).rejects.toBe(error)
+    await expect(fetchAccount()).rejects.toBe(error)
     expect(request).toHaveBeenCalledTimes(1)
   })
 

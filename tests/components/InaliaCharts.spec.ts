@@ -94,7 +94,7 @@ describe('donut animation', () => {
     expect(options.transition).toBe(TransitionPresets.linear)
     expect(toValue(options.disabled)).toBe(false)
     expect(chart.props('definition').svgAnimation).toBeUndefined()
-    const svg = () => renderChartSvg(createChartScene(chart.props('definition') as StaticChartDefinition, { width: 600, height: 300 }))
+    const svg = () => renderChartSvg(createChartScene(chart.props('definition') as StaticChartDefinition, { width: 600, height: 300 }), { ariaLabel: 'Test chart' })
     const initial = svg()
 
     data[0].count = 10
