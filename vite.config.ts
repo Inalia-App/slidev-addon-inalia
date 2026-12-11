@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite'
-import { inaliaEnvPlugin } from './plugins/env'
-import { inaliaOAuthPlugin } from './plugins/oauth'
+// The shipped Vite entry contains build-time public telemetry destinations.
+// eslint-disable-next-line antfu/no-import-dist
+import { inaliaEnvPlugin, inaliaOAuthPlugin, inaliaTelemetryPlugin } from './dist/node/vite.mjs'
 
 export default defineConfig({
   plugins: [
     inaliaEnvPlugin(),
+    inaliaTelemetryPlugin(),
     inaliaOAuthPlugin(),
   ],
 

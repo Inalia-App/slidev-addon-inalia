@@ -5,17 +5,21 @@ import { defineComponent, h } from 'vue'
 import { useInaliaTalk } from '../../composables/useInaliaTalk'
 import { mockTalk } from '../layouts/mock'
 
-const { startDemoMode, stopDemoMode, reload } = vi.hoisted(() => ({
+const { runTalk, startDemoMode, stopDemoMode, reload, actionFinished } = vi.hoisted(() => ({
+  runTalk: vi.fn(),
+  actionFinished: vi.fn(),
   startDemoMode: vi.fn(),
   stopDemoMode: vi.fn(),
   reload: vi.fn(),
 }))
 
 vi.mock('../../utils/api', () => ({
-  runTalk: vi.fn(),
+  runTalk,
   startDemoMode,
   stopDemoMode,
 }))
+
+vi.mock('../../utils/telemetry', () => ({ actionFinished }))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -38,6 +42,23 @@ function mountHost(talk: Talk | null, username?: string) {
 }
 
 describe('useInaliaTalk demo mode', () => {
+  it('reports run-talk before reloading without emitting a backend business event', async () => {
+    const { controls, wrapper } = mountHost(mockTalk, 'token-owner')
+    await controls.run()
+    expect(runTalk).toHaveBeenCalledExactlyOnceWith('token-owner')
+    expect(actionFinished).toHaveBeenCalledExactlyOnceWith('run_talk', expect.any(Number), { outcome: 'success' })
+    expect(actionFinished.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0])
+    wrapper.unmount()
+  })
+  it('preserves run-talk failures and does not reload', async () => {
+    const { controls, wrapper } = mountHost(mockTalk, 'token-owner')
+    const error = new Error('Failure')
+    runTalk.mockRejectedValueOnce(error)
+    await expect(controls.run()).rejects.toBe(error)
+    expect(actionFinished).toHaveBeenCalledExactlyOnceWith('run_talk', expect.any(Number), { outcome: 'failed', error })
+    expect(reload).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
   it.each([false, true])('toggles demo mode from %s and reloads after success', async (demoMode) => {
     const { controls, wrapper } = mountHost({ ...mockTalk, demo_mode: demoMode }, 'token-owner')
     const request = demoMode ? stopDemoMode : startDemoMode
@@ -54,6 +75,8 @@ describe('useInaliaTalk demo mode', () => {
     complete()
     await pending
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(actionFinished).toHaveBeenCalledExactlyOnceWith(demoMode ? 'stop_demo' : 'start_demo', expect.any(Number), { outcome: 'success' })
+    expect(actionFinished.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0])
     wrapper.unmount()
   })
 
@@ -64,6 +87,7 @@ describe('useInaliaTalk demo mode', () => {
     request.mockRejectedValueOnce(error)
 
     await expect(controls.toggleDemoMode()).rejects.toBe(error)
+    expect(actionFinished).toHaveBeenCalledExactlyOnceWith(demoMode ? 'stop_demo' : 'start_demo', expect.any(Number), { outcome: 'failed', error })
     expect(reload).not.toHaveBeenCalled()
     wrapper.unmount()
   })

@@ -7,6 +7,7 @@ import { computed, inject, onMounted, onScopeDispose, readonly, ref, shallowRef,
 import { fetchQuestion } from '../utils/api'
 import { answersChannel } from '../utils/channels'
 import { EVENT_ANSWER_CREATED } from '../utils/events'
+import { operationFailed } from '../utils/telemetry'
 import { useInaliaStatus } from './useInaliaStatus'
 
 interface UseInaliaQuestionOptions {
@@ -191,8 +192,10 @@ export function useInaliaQuestion(defaultQuestionId: MaybeRefOrGetter<number | u
       fetchedQuestion = await fetchQuestion(username, currentQuestionId)
     }
     catch (error) {
-      if (version === requestVersion && currentQuestionId === toValue(questionId))
+      if (version === requestVersion && currentQuestionId === toValue(questionId)) {
+        operationFailed('question_load', error)
         console.warn('[slidev-addon-inalia] Could not load question.', error)
+      }
       return
     }
 
@@ -200,34 +203,40 @@ export function useInaliaQuestion(defaultQuestionId: MaybeRefOrGetter<number | u
     if (version !== requestVersion || currentQuestionId !== toValue(questionId))
       return
 
-    question.value = fetchedQuestion
+    try {
+      question.value = fetchedQuestion
 
-    if (question.value.type === 'text') {
-      data.value = question.value.answers.map(answer => answer.value) as TextData
+      if (question.value.type === 'text') {
+        data.value = question.value.answers.map(answer => answer.value) as TextData
+      }
+      else if (question.value.type === 'single_select') {
+        data.value = question.value.options.choices.map((choice) => {
+          const count = question.value!.answers.filter(answer => answer.value === choice.value).length
+
+          return {
+            count,
+            label: choice.text,
+            color: choice.color,
+          }
+        }) as SelectData
+      }
+      else if (question.value.type === 'multiple_select') {
+        data.value = question.value.options.choices.reduce((acc, choice) => {
+          const count = question.value!.answers.filter(answer => answer.value.includes(choice.value)).length
+
+          acc.push({
+            count,
+            label: choice.text,
+            color: choice.color,
+          })
+
+          return acc
+        }, [] as SelectData)
+      }
     }
-    else if (question.value.type === 'single_select') {
-      data.value = question.value.options.choices.map((choice) => {
-        const count = question.value!.answers.filter(answer => answer.value === choice.value).length
-
-        return {
-          count,
-          label: choice.text,
-          color: choice.color,
-        }
-      }) as SelectData
-    }
-    else if (question.value.type === 'multiple_select') {
-      data.value = question.value.options.choices.reduce((acc, choice) => {
-        const count = question.value!.answers.filter(answer => answer.value.includes(choice.value)).length
-
-        acc.push({
-          count,
-          label: choice.text,
-          color: choice.color,
-        })
-
-        return acc
-      }, [] as SelectData)
+    catch (error) {
+      operationFailed('response_handling', error)
+      throw error
     }
   }
 
@@ -239,26 +248,12 @@ export function useInaliaQuestion(defaultQuestionId: MaybeRefOrGetter<number | u
     currentChannel.value = eventName.value
 
     currentHandler = (event: Answer) => {
-      if (question.value!.type === 'text') {
-        (data.value as string[]).push((event as TextAnswer).value)
-      }
-      else if (question.value!.type === 'single_select') {
-        const choice = question.value!.options.choices.find(choice => choice.value === (event as SingleSelectAnswer).value)
-        if (!choice) {
-          return
+      try {
+        if (question.value!.type === 'text') {
+          (data.value as string[]).push((event as TextAnswer).value)
         }
-
-        const index = (data.value as SelectData).findIndex(answer => answer.label === choice.text)
-
-        if (index === -1) {
-          return
-        }
-
-        (data.value[index] as SelectData[number]).count++
-      }
-      else if (question.value!.type === 'multiple_select') {
-        for (const value of (event as MultipleSelectAnswer).value) {
-          const choice = question.value!.options.choices.find(choice => choice.value === value)
+        else if (question.value!.type === 'single_select') {
+          const choice = question.value!.options.choices.find(choice => choice.value === (event as SingleSelectAnswer).value)
           if (!choice) {
             return
           }
@@ -271,6 +266,26 @@ export function useInaliaQuestion(defaultQuestionId: MaybeRefOrGetter<number | u
 
           (data.value[index] as SelectData[number]).count++
         }
+        else if (question.value!.type === 'multiple_select') {
+          for (const value of (event as MultipleSelectAnswer).value) {
+            const choice = question.value!.options.choices.find(choice => choice.value === value)
+            if (!choice) {
+              return
+            }
+
+            const index = (data.value as SelectData).findIndex(answer => answer.label === choice.text)
+
+            if (index === -1) {
+              return
+            }
+
+            (data.value[index] as SelectData[number]).count++
+          }
+        }
+      }
+      catch (error) {
+        operationFailed('response_handling', error)
+        throw error
       }
     }
 

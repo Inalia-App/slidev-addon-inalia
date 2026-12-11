@@ -5,22 +5,27 @@
 
 Slidev Addon Inalia is the official addon for [Inalia](https://inalia.app) to make Slidev presentations interactive.
 
-## Live configuration
+## Setup
 
-Run `npx slidev-addon-inalia` in your Slidev project, or configure:
+Run this command in your Slidev project:
 
-```dotenv
-VITE_INALIA_API_KEY=YOUR_DEDICATED_TOKEN
-VITE_INALIA_TALK_NUMBER=YOUR_TALK_NUMBER
+```sh
+npx inalia slidev setup
 ```
 
-The addon resolves your username from the token via `GET /api/me`. Your backend must support this endpoint before updating the addon.
+The [Inalia CLI](https://github.com/Inalia-App/inalia-cli) signs you in, lets you choose a talk, installs `slidev-addon-inalia`, and configures your deck. Then run your usual Slidev development command to start presenting.
 
-Use a dedicated token with **read** permission (also **write** to run talks from the deck). Without the token or talk number, the addon stays in static mode. Tokens are exposed in browser-delivered JavaScript: do not publicly host a live-configured deck.
+To connect your deck to a different talk:
+
+```sh
+npx inalia talk select
+```
+
+Restart Slidev after changing the selected talk.
 
 ## Official Documentation
 
-Documentation for Slidev Addon Inalia can be found on the [official documentation](https://docs.inalia.app/slidev-addon-inalia).
+Documentation for Slidev Addon Inalia can be found on the [official documentation](https://inalia.app/docs/slidev/getting-started).
 
 ## Contributing
 
