@@ -23,7 +23,12 @@ async function main() {
   const requests = []
   let server
   try {
-    const packed = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: repository, encoding: 'utf8' }))[0]
+    const output = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: repository, encoding: 'utf8' }))
+    // npm 12 keys results by package name; earlier versions return an array.
+    const packages = Array.isArray(output) ? output : Object.values(output)
+    assert.equal(packages.length, 1, 'npm pack must produce exactly one package')
+    const [packed] = packages
+    assert.equal(typeof packed.filename, 'string', 'npm pack must report the tarball filename')
     await mkdir(installed, { recursive: true })
     execFileSync('tar', ['-xzf', join(temporary, packed.filename), '--strip-components=1', '-C', installed])
     const pkg = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
