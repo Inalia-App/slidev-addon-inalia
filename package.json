@@ -48,7 +48,7 @@
     "predev": "tsdown",
     "preexport": "tsdown",
     "build:package": "tsdown",
-    "test:package": "node tests/package-smoke.mjs",
+    "test:package": "pnpm run build:package && node tests/package-smoke.mjs",
     "typecheck:telemetry": "tsc --project tsconfig.telemetry.json",
     "prepack": "tsdown",
     "dev": "slidev --open",
