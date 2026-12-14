@@ -1,13 +1,28 @@
 <script lang="ts" setup>
 import { configs, useNav } from '@slidev/client'
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import InaliaAudienceQuestionHighlighted from './components/InaliaAudienceQuestionHighlighted.vue'
 import InaliaLiveReactions from './components/InaliaLiveReactions.vue'
 import InaliaRunToContinue from './components/InaliaRunToContinue.vue'
 import { useInaliaTalk } from './composables/useInaliaTalk'
+import { talkChannel } from './utils/channels'
+import { createConfettiBurst } from './utils/confetti'
+import { EVENT_CONFETTI_REQUESTED } from './utils/events'
 
 const { talk, run } = useInaliaTalk()
 const { currentSlideRoute } = useNav()
+
+let stopConfetti: (() => void) | undefined
+onMounted(() => {
+  if (!talk)
+    return
+
+  const channel = window.Echo.private(talkChannel(talk.id))
+  const burst = createConfettiBurst()
+  channel.listen(EVENT_CONFETTI_REQUESTED, burst)
+  stopConfetti = () => channel.stopListening(EVENT_CONFETTI_REQUESTED, burst)
+})
+onUnmounted(() => stopConfetti?.())
 
 const emojiConfig = computed(() => configs.inalia?.emoji)
 const emojiLimit = computed(() => typeof emojiConfig.value === 'object' && emojiConfig.value !== null ? emojiConfig.value.limit : undefined)
