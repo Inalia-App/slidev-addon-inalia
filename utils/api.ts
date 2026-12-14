@@ -24,6 +24,31 @@ export async function fetchAccount(): Promise<{ id: number, username: string }> 
   return { id, username }
 }
 
+const appPath = /^\/app\/([\w.~-]+)$/
+
+export async function fetchRealtime(): Promise<{
+  key: string
+  wsHost: string
+  wsPort: number
+  wssPort: number
+  forceTLS: boolean
+}> {
+  const { data } = await api<{ data?: { protocol?: string, url?: string } }>('/api/realtime', { retry: 0 })
+  if (data?.protocol !== 'pusher' || typeof data.url !== 'string' || !URL.canParse(data.url))
+    throw new Error('Inalia realtime discovery failed: invalid connection details.')
+
+  const url = new URL(data.url)
+  const secure = url.protocol === 'wss:'
+  const key = appPath.exec(url.pathname)?.[1]
+  if (!key || !url.hostname || url.username || url.password || url.hash
+    || (!secure && (url.protocol !== 'ws:' || !INALIA_ENDPOINT.startsWith('http://')))) {
+    throw new Error('Inalia realtime discovery failed: invalid WebSocket URL.')
+  }
+
+  const port = Number(url.port) || (secure ? 443 : 80)
+  return { key, wsHost: url.hostname, wsPort: port, wssPort: port, forceTLS: secure }
+}
+
 function talkPath(username: string): string {
   return `/api/${encodeURIComponent(username)}/talks/${INALIA_TALK_NUMBER}`
 }

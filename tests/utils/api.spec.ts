@@ -37,6 +37,42 @@ describe('demo mode', () => {
   })
 })
 
+describe('realtime discovery', () => {
+  it.each([
+    ['https://api.example.com', 'wss://live.example.com', 443, true],
+    ['https://api.example.com', 'wss://live.example.com:8443', 8443, true],
+    ['http://localhost:8000', 'ws://localhost:8080', 8080, false],
+  ] as const)('configures Echo from %s with %s', async (endpoint, origin, port, secure) => {
+    vi.stubEnv('VITE_INALIA_ENDPOINT', endpoint)
+    request.mockResolvedValueOnce({ data: { protocol: 'pusher', url: `${origin}/app/deck-key?protocol=7` } })
+    const { fetchRealtime } = await import('../../utils/api')
+
+    expect(await fetchRealtime()).toEqual({
+      key: 'deck-key',
+      wsHost: new URL(origin).hostname,
+      wsPort: port,
+      wssPort: port,
+      forceTLS: secure,
+    })
+    expect(request).toHaveBeenCalledExactlyOnceWith('/api/realtime', { retry: 0 })
+  })
+
+  it.each([
+    { protocol: 'other', url: 'wss://live.example.com/app/key' },
+    { protocol: 'pusher', url: 'not a URL' },
+    { protocol: 'pusher', url: 'https://live.example.com/app/key' },
+    { protocol: 'pusher', url: 'ws://live.example.com/app/key' },
+    { protocol: 'pusher', url: 'wss://live.example.com/app/' },
+    { protocol: 'pusher', url: 'wss://user:password@live.example.com/app/key' },
+  ])('rejects invalid discovery data: %j', async (data) => {
+    vi.stubEnv('VITE_INALIA_ENDPOINT', 'https://api.example.com')
+    request.mockResolvedValueOnce({ data })
+    const { fetchRealtime } = await import('../../utils/api')
+
+    await expect(fetchRealtime()).rejects.toThrow('Inalia realtime discovery failed')
+  })
+})
+
 describe('account discovery', () => {
   it('uses the explicitly supplied token owner for all routes', async () => {
     request.mockImplementation(async (path: string) => {

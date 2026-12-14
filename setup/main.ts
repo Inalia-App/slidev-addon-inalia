@@ -2,7 +2,7 @@ import type { ChannelAuthorizationCallback } from 'pusher-js'
 import { defineAppSetup } from '@slidev/types'
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { fetchAccount, fetchTalk } from '../utils/api'
+import { fetchAccount, fetchRealtime, fetchTalk } from '../utils/api'
 import { authorizeChannel } from '../utils/authorize'
 import { INALIA_AUTHENTICATED, INALIA_TALK_NUMBER } from '../utils/constants'
 import { runtimeInitialized } from '../utils/telemetry'
@@ -31,14 +31,11 @@ export default defineAppSetup(async ({ app }) => {
     userId = id
     app.provide('username', username)
 
+    const [realtime, talk] = await Promise.all([fetchRealtime(), fetchTalk(username)])
     window.Pusher = Pusher
     window.Echo = new Echo({
       broadcaster: 'reverb',
-      key: import.meta.env.VITE_REVERB_APP_KEY ?? '9b9ehgq0ba2hjomeiuyu',
-      wsHost: import.meta.env.VITE_REVERB_HOST ?? 'ws.inalia.app',
-      wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,
-      wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
-      forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https',
+      ...realtime,
       enabledTransports: ['ws', 'wss'],
       authorizer: (channel: { name: string }) => {
         return {
@@ -49,7 +46,6 @@ export default defineAppSetup(async ({ app }) => {
       },
     })
 
-    const talk = await fetchTalk(username)
     app.provide('talk', talk)
     runtimeInitialized(started, { demoMode: talk.demo_mode, userId: id })
   }
