@@ -16,6 +16,9 @@ describe('local OAuth proxy', () => {
   it('permits only the addon REST and channel authorization operations', () => {
     expect(allowedProxyRequest('GET', '/me')).toBe(true)
     expect(allowedProxyRequest('POST', '/me')).toBe(false)
+    expect(allowedProxyRequest('GET', '/realtime')).toBe(true)
+    expect(allowedProxyRequest('POST', '/realtime')).toBe(false)
+    expect(allowedProxyRequest('GET', '/realtime?origin=other')).toBe(false)
     expect(allowedProxyRequest('GET', '/speaker/talks')).toBe(false)
     expect(allowedProxyRequest('GET', '/speaker/talks/1')).toBe(true)
     expect(allowedProxyRequest('GET', '/speaker/talks/1/questions/2')).toBe(true)

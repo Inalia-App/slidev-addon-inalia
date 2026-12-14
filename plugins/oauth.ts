@@ -24,7 +24,7 @@ const channelName = /^private-(?:talks\.\d+|questions\.\d+\.answers)$/
 type LocalRequest = Pick<IncomingMessage, 'headers'> & { socket: { remoteAddress?: string } }
 
 export function allowedProxyRequest(method: string | undefined, path: string): boolean {
-  if (method === 'GET' && path === '/me')
+  if (method === 'GET' && (path === '/me' || path === '/realtime'))
     return true
   if (method === 'POST' && path === '/broadcasting/auth')
     return true
