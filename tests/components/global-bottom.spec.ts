@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import GlobalBottom from '../../global-bottom.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -7,9 +7,14 @@ const mocks = vi.hoisted(() => ({
     meta: { slide: { frontmatter: {} } },
   } as any,
   configs: {} as any,
+  confetti: vi.fn(),
+  listen: vi.fn(),
+  stopListening: vi.fn(),
   run: vi.fn(),
   talk: null as any,
 }))
+
+vi.mock('canvas-confetti', () => ({ default: mocks.confetti }))
 
 vi.mock('@slidev/client', async () => {
   const { computed } = await import('vue')
@@ -49,11 +54,40 @@ function mountComponent() {
 
 describe('global-bottom', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('Echo', { private: vi.fn(() => mocks) })
     mocks.configs = {}
     mocks.talk = null
     mocks.currentSlideRouteValue = {
       meta: { slide: { frontmatter: {} } },
     }
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('fires from both corners only on a talk signal, even with emoji disabled', () => {
+    mocks.talk = { id: 42, slidev: {} }
+    mocks.configs = { inalia: { emoji: false } }
+    const wrapper = mountComponent()
+    expect(window.Echo.private).toHaveBeenCalledWith('talks.42')
+    expect(mocks.listen).toHaveBeenCalledWith('ConfettiRequested', expect.any(Function))
+    expect(mocks.confetti).not.toHaveBeenCalled()
+    const burst = mocks.listen.mock.calls[0]![1]
+    burst()
+    burst()
+    expect(mocks.confetti).toHaveBeenCalledTimes(2)
+    for (const x of [0, 1]) {
+      expect(mocks.confetti).toHaveBeenCalledWith(expect.objectContaining({ origin: { x, y: 1 }, disableForReducedMotion: true }))
+    }
+    wrapper.unmount()
+    expect(mocks.stopListening).toHaveBeenCalledWith('ConfettiRequested', burst)
+  })
+
+  it('does not subscribe in static mode', () => {
+    mountComponent()
+    expect(window.Echo.private).not.toHaveBeenCalled()
   })
 
   it('shows a debug badge with the debug icon when demo mode is enabled', () => {
