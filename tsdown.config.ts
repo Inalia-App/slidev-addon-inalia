@@ -9,7 +9,7 @@ export default defineConfig([
     outDir: './dist/browser',
     platform: 'browser',
     plugins: [vue({ isProduction: true })],
-    dts: { vue: true },
+    dts: { tsc: { vue: true } },
   },
   {
     entry: { vite: './plugins/index.ts' },
